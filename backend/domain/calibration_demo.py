@@ -2,8 +2,8 @@ from datetime import date, timedelta
 from random import Random
 
 
-def calibration_history():
-    rng = Random(202630)
+def calibration_history(oven_code="OV-NORTH", seed=202630, prefix="DEMO-CAL"):
+    rng = Random(seed)
     for index in range(96):
         ambient = rng.randrange(8, 30)
         residual = rng.randrange(30, 190)
@@ -15,5 +15,5 @@ def calibration_history():
             + rng.uniform(-2.8, 2.8)
         )
         observed = date(2026, 9, 14) + timedelta(days=index // 4)
-        yield (f"DEMO-CAL-{index + 1:03}", "OV-NORTH", observed, ambient, residual, target,
+        yield (f"{prefix}-{index + 1:03}", oven_code, observed, ambient, residual, target,
                trays, wait, min(90, max(1, minutes)))

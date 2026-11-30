@@ -1,4 +1,4 @@
-def pairing_failure(conn, source, destination, reading):
+def structural_failure(source, destination, reading):
     if source["state"] != "completed" or destination["state"] != "reserved":
         return "source_must_be_completed_and_destination_reserved"
     if (source["oven_code"], source["work_day"]) != (destination["oven_code"], destination["work_day"]):
@@ -9,6 +9,10 @@ def pairing_failure(conn, source, destination, reading):
         return "destination_must_follow_source"
     if reading["bake_id"] != source["id"] or not source["end_min"] <= reading["observed_min"] < destination["start_min"]:
         return "reading_must_belong_to_source_between_bakes"
+    return None
+
+
+def intervention_failure(conn, source, destination):
     if conn.execute(
         "SELECT id FROM bake_bookings WHERE oven_code=%s AND work_day=%s AND state<>'cancelled' "
         "AND id <> %s AND id <> %s AND start_min < %s AND end_min > %s LIMIT 1",
@@ -17,6 +21,18 @@ def pairing_failure(conn, source, destination, reading):
     ).fetchone():
         return "another_bake_intervenes_between_shifts"
     return None
+
+
+def pairing_failure(conn, source, destination, reading):
+    return structural_failure(source, destination, reading) or intervention_failure(conn, source, destination)
+
+
+def oven_conflict(conn, code, work_day, after_min, before_min):
+    return conn.execute(
+        "SELECT id FROM bake_bookings WHERE oven_code=%s AND work_day=%s AND state<>'cancelled' "
+        "AND start_min < %s AND end_min > %s LIMIT 1",
+        (code, work_day, before_min, after_min),
+    ).fetchone()
 
 
 def earliest_start(oven, source, receiving_shift, reading):

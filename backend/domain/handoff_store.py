@@ -14,11 +14,14 @@ def detail(conn, item_id):
         """SELECT h.*, s.reference AS source_reference,d.reference AS destination_reference,
                   sr.shift_code AS outgoing_shift,sr.steward AS outgoing_steward,
                   dr.shift_code AS receiving_shift,dr.steward AS receiving_steward,
-                  r.residual_c,r.ambient_c,r.observed_min,d.start_min AS destination_start_min
+                  r.residual_c,r.ambient_c,r.observed_min,d.start_min AS destination_start_min,
+                  br.residual_c AS backup_residual_c,br.ambient_c AS backup_ambient_c,
+                  br.observed_min AS backup_observed_min
            FROM shift_handoffs h JOIN bake_bookings s ON s.id=h.source_bake
            JOIN bake_bookings d ON d.id=h.destination_bake
            JOIN oven_shifts sr ON sr.id=s.shift_id JOIN oven_shifts dr ON dr.id=d.shift_id
-           JOIN oven_readings r ON r.id=h.reading_id WHERE h.id=%s""", (item_id,),
+           JOIN oven_readings r ON r.id=h.reading_id
+           LEFT JOIN oven_readings br ON br.id=h.backup_reading_id WHERE h.id=%s""", (item_id,),
     ).fetchone()
     if row is None:
         raise DomainError(404, "Shift handover not found")

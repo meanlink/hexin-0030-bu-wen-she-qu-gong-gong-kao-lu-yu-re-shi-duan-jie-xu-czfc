@@ -36,9 +36,8 @@ def create(conn, body: BookingIn, user_id):
         raise DomainError(409, "Oven has a booking during that interval")
     signed_window = conn.execute(
         "SELECT h.id FROM shift_handoffs h JOIN bake_bookings b ON b.id=h.destination_bake "
-        "JOIN bake_bookings source ON source.id=h.source_bake "
-        "WHERE h.oven_code=%s AND h.work_day=%s AND h.state='signed' "
-        "AND source.end_min < %s AND b.start_min > %s LIMIT 1",
+        "WHERE h.signed_oven_code=%s AND h.work_day=%s AND h.state='signed' "
+        "AND h.signed_window_from_min < %s AND b.start_min > %s LIMIT 1",
         (code, day, body.end_min, body.start_min),
     ).fetchone()
     if signed_window:

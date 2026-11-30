@@ -79,6 +79,14 @@ class HandoffIn(BaseModel):
     source_bake: int = Field(gt=0)
     destination_bake: int = Field(gt=0)
     reading_id: int = Field(gt=0)
+    backup_oven: Code | None = None
+    backup_reading_id: int | None = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def validate_backup_bundle(self):
+        if (self.backup_oven is None) != (self.backup_reading_id is None):
+            raise ValueError("Backup oven and its residual reading must be submitted together")
+        return self
 
 
 class SignIn(BaseModel):

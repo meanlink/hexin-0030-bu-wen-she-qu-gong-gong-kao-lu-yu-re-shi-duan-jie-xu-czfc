@@ -13,11 +13,15 @@ SHIFTS = (
 
 
 def seed(conn):
-    conn.execute(
-        "INSERT INTO ovens(code,label,cleanup_floor_min,insulated) VALUES ('OV-NORTH','北灶合用烤箱',12,true) "
-        "ON CONFLICT (code) DO NOTHING",
-    )
     with conn.cursor() as cursor:
+        cursor.executemany(
+            "INSERT INTO ovens(code,label,cleanup_floor_min,insulated) VALUES (%s,%s,%s,%s) "
+            "ON CONFLICT (code) DO NOTHING",
+            (
+                ("OV-NORTH", "北灶合用烤箱", 12, True),
+                ("OV-SOUTH", "南灶备用烤箱", 10, True),
+            ),
+        )
         cursor.executemany(
             "INSERT INTO oven_shifts(oven_code,shift_code,work_day,start_min,end_min,steward) "
             "VALUES ('OV-NORTH',%s,%s,%s,%s,%s) ON CONFLICT (shift_code) DO NOTHING",
@@ -27,4 +31,9 @@ def seed(conn):
             "INSERT INTO calibration_cycles(run_code,oven_code,observed_day,ambient_c,residual_c,target_c,load_trays,"
             "waiting_min,preheat_min) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (run_code) DO NOTHING",
             calibration_history(),
+        )
+        cursor.executemany(
+            "INSERT INTO calibration_cycles(run_code,oven_code,observed_day,ambient_c,residual_c,target_c,load_trays,"
+            "waiting_min,preheat_min) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (run_code) DO NOTHING",
+            calibration_history("OV-SOUTH", 202631, "DEMO-SOUTH-CAL"),
         )

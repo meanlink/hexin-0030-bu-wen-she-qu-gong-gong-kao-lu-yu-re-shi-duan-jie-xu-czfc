@@ -39,10 +39,18 @@ docker compose exec -T backend python -m scripts.seed_demo
 - 余温记录使用 `POST /bakes/{id}/readings`，接受前场结束后的读数并保留记录人。跨班接续使用 `POST /handoffs`，两个预约必须同炉同日且中间无别的预约。
 - `GET /handoffs/{id}` 读取估算、班次与签字。`POST /handoffs/{id}/sign` 再次核对前后预约及其间隙，由管理员签发。签发后窗口禁止插入烤制预约，接班预约不能取消。
 
+## 备炉
+
+- 申请交班时可附 `backup_oven` 与 `backup_reading_id`（须成对提交），为接班预约登记一台备炉。备炉读数须属于该炉当日已完成、且紧贴接班时段之前的预约，读数时刻早于接班开始。
+- worker 对每台候选炉分别用其读数与校准记录估时。清场结束、接班开始与读数时刻的最晚者为可用起点；预热倒排不早于该起点，且原烤制时段在炉内空闲，该炉才算可用。两炉的预测分钟、可用起点、倒排时刻、可用标记与阻断原因分别保存，试算期间各炉照常接受插单。
+- 签字时在仍可用的炉中选择开始预热最晚的一台。签字与插单同时提交时，在炉锁下重新核对占用，首选炉被占就试另一台。选中备炉时，接班预约连同清场预热窗口一起转到备炉，签字窗口随 `signed_oven_code` 生效；两炉都排不下则签字失败并保留原预约，交班单保持 `ready` 可重试。
+- 签成却断线时，重复签字直接返回原交班单，不重复占炉、不改动签字内容。
+- `GET /handoffs/{id}` 可核对两炉估时（`predicted_min`、`available_from_min`、`calculated_start_min` 与对应的 `backup_*` 字段）、可用标记（`primary_usable`、`backup_usable`）与最终取舍（`signed_oven_code`、`signed_window_from_min`）。演示数据中的 `OV-SOUTH` 自带 96 条校准试验，可直接充当备炉。
+
 ## 模型与时间口径
 
 数值时间是工作日当地时间自午夜起的分钟数，区间左闭右开。当前炉位工作日前最多 300 条校准试验进入样本。至少需要 36 条跨四日的记录。候选输入为目标温度与余温差、余温、室温、目标温度、托盘数和相邻预约间隔。互信息选择三个变量，用标准化后的变量拟合 Ridge，正则系数 2。按时间切分前 80% 和后 20% 计算 MAE，再对全量拟合。固定随机种子 30，返回预测分钟、入选特征、MAE 和 SHA-256。可行开始时间取前场结束加清场时长、接班开始和读数时刻中的最晚者。估算开始早于此边界时保存阻断状态。
 
-预约状态在 `migrations/020_bakes_and_residuals.sql` 与 `domain/schedule_routes.py`。交班状态在 `migrations/040_shift_handoffs.sql` 与 `domain/contracts.py`。账户角色受 `migrations/001_core.sql` 约束，由 `core/access.py` 检验。
+预约状态在 `migrations/020_bakes_and_residuals.sql` 与 `domain/schedule_routes.py`。交班状态在 `migrations/040_shift_handoffs.sql`、`migrations/050_backup_oven.sql` 与 `domain/contracts.py`。账户角色受 `migrations/001_core.sql` 约束，由 `core/access.py` 检验。
 
 本地开发可在安装 `backend/requirements.txt` 并配置数据库与 Redis 后，从 `backend/` 运行 `uvicorn main:app` 和 `python -m core.queue_worker`。领域代码在 `backend/domain/`，迁移在 `backend/migrations/`。许可证见 `LICENSE`。
